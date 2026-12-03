@@ -1,20 +1,24 @@
 'use client';
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useRouter } from 'next/navigation';
+import gsap from "gsap";
+import { useCart } from "../../hooks/useCart";
 
 export default function ProductDetail({ params }) {
-    const { slug } = use(params);
+  const { slug } = use(params);
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
+  const cardRef = useRef(null);
   const router = useRouter();
+  const { addToCart } = useCart();
 
   useEffect(() => {
     const fetchProduct = async () => {
       try {
-        const res = await fetch('http://localhost:3000/api');
+        const res = await fetch('/api');
         const data = await res.json();
-        const foundProduct = data.find(p => p._id === slug);
+        const foundProduct = (Array.isArray(data) ? data : []).find(p => p._id === slug);
         setProduct(foundProduct);
       } catch (error) {
         console.error('Error fetching product:', error);
@@ -28,12 +32,31 @@ export default function ProductDetail({ params }) {
     }
   }, [slug]);
 
-  const addToCart = () => {
+  useEffect(() => {
     if (!product) return;
-    const storedCart = localStorage.getItem('cart');
-    const cart = storedCart ? JSON.parse(storedCart) : [];
-    cart.push(product);
-    localStorage.setItem('cart', JSON.stringify(cart));
+
+    const ctx = gsap.context(() => {
+      gsap.from(".productDetailImage", {
+        x: -40,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power3.out",
+      });
+      gsap.from(".productDetailInfo > *", {
+        y: 30,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.08,
+        ease: "power3.out",
+      });
+    }, cardRef);
+
+    return () => ctx.revert();
+  }, [product]);
+
+  const handleAddToCart = () => {
+    if (!product) return;
+    addToCart(product);
     router.push('/');
   };
 
@@ -69,17 +92,17 @@ export default function ProductDetail({ params }) {
   return (
     <main className="productDetail">
       <div className="container main">
-        <article className="productDetailCard">
+        <article ref={cardRef} className="productDetailCard">
           <div className="productDetailImage">
             {(product.imageurl || product.image) ? (
-                <img src={getImageSrc(product.imageurl || product.image)} alt={product.name} className="productImage" />
-              ) : (<div className="h-36 rounded-[1.25rem] bg-slate-100" />
-              )}
+              <img src={getImageSrc(product.imageurl || product.image)} alt={product.name} className="productImage" />
+            ) : (<div className="h-36 rounded-[1.25rem] bg-slate-100" />
+            )}
           </div>
 
           <div className="productDetailInfo">
             <h1 className="pageTitle pageTitleColor">{product.name}</h1>
-            
+
             <div className="productDetailPrice">
               ${parseFloat(product.price).toFixed(2)}
             </div>
@@ -89,7 +112,7 @@ export default function ProductDetail({ params }) {
             </p>
 
             <div className="productDetailForm">
-              <button className="publishBtn" style={{ width: '100%', marginTop: '16px' }} onClick={addToCart}>
+              <button className="publishBtn" style={{ width: '100%', marginTop: '16px' }} onClick={handleAddToCart}>
                 Add to Cart
               </button>
             </div>

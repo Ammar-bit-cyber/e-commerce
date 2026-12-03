@@ -1,240 +1,317 @@
-"use client"
-import { useState, useEffect } from "react";
-
-import Image from "next/image";
+"use client";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import CartPanel from "./components/CartPanel";
+import { useCart } from "./hooks/useCart";
+
+gsap.registerPlugin(ScrollTrigger);
+
+const ThreeBackground = dynamic(() => import("./components/ThreeBackground"), {
+  ssr: false,
+});
+
+const heroStats = [
+  { value: "24h", label: "Fast dispatch" },
+  { value: "4.9/5", label: "Rated by clients" },
+  { value: "100%", label: "Premium finish" },
+];
+
+const features = [
+  {
+    index: "01",
+    title: "Minimal design",
+    text: "Clean silhouettes and thoughtful details that feel effortless in any room.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+        <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+      </svg>
+    ),
+  },
+  {
+    index: "02",
+    title: "Crafted quality",
+    text: "Premium materials and careful finishing for a lasting, elevated presence.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3l2.3 5.8 5.7 2.2-5.7 2.2L12 19l-2.3-5.8L4 11l5.7-2.2L12 3z" />
+      </svg>
+    ),
+  },
+  {
+    index: "03",
+    title: "Fast delivery",
+    text: "Smooth ordering and quick shipping so your space is ready sooner.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+      </svg>
+    ),
+  },
+];
+
 export default function Home() {
-
-  const features = [
-    {
-      title: "Minimal design",
-      text: "Clean silhouettes and thoughtful details that feel effortless in any room.",
-    },
-    {
-      title: "Crafted quality",
-      text: "Premium materials and careful finishing for a lasting, elevated presence.",
-    },
-    {
-      title: "Fast delivery",
-      text: "Smooth ordering and quick shipping so your space is ready sooner.",
-    },
-  ];
   const [products, setProducts] = useState([]);
-  const [cart, setCart] = useState([]);
+  const pageRef = useRef(null);
+  const heroRef = useRef(null);
 
-  const [showCart, setShowCart] = useState(false);
-
+  const {
+    cart,
+    showCart,
+    setShowCart,
+    placingOrder,
+    addToCart,
+    removeFromCart,
+    clearCart,
+    placeOrder,
+  } = useCart();
 
   const getImageSrc = (url) => {
     if (!url) return null;
-    if (url.startsWith('http') || url.startsWith('/')) return url;
+    if (url.startsWith("http") || url.startsWith("/")) return url;
     return `/${url}`;
   };
 
-  const addToCart = (product) => {
-    setCart((prevCart) => {
-      const newCart = [...prevCart, product];
-      localStorage.setItem('cart', JSON.stringify(newCart));
-      return newCart;
-    });
-  }
-
-  const clearCart = () => {
-    setCart([]);
-    localStorage.removeItem('cart');
-  }
-
-  useEffect(() => {
-    const storedCart = localStorage.getItem('cart');
-    if (storedCart) {
-      setCart(JSON.parse(storedCart));
-      console.log('Cart loaded from localStorage:', JSON.parse(storedCart));
+  const handlePlaceOrder = async () => {
+    const result = await placeOrder();
+    if (result.ok) {
+      alert("Order placed! It is now waiting on the admin's To Be Delivered page.");
+    } else {
+      alert("Could not place the order. Please try again.");
     }
+  };
+
+  useEffect(() => {
+    fetch("/api", { method: "GET" })
+      .then((r) => r.json())
+      .then((data) => setProducts(Array.isArray(data) ? data : []))
+      .catch((e) => console.error("Error fetching products:", e));
   }, []);
 
   useEffect(() => {
-    fetch('/api', { method: 'GET' })
-      .then((response) => response.json())
-      .then((data) => setProducts(data))
-      .catch((error) => console.error('Error fetching products:', error));
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+      tl.from(".hero-badge", { y: 18, duration: 0.6 })
+        .from(".hero-title", { y: 44, duration: 0.9 }, "-=0.3")
+        .from(".hero-sub", { y: 26, duration: 0.7 }, "-=0.55")
+        .from(".hero-btns", { y: 22, duration: 0.6 }, "-=0.45")
+        .from(".hero-stats", { y: 26, duration: 0.7 }, "-=0.4")
+        .from(".scroll-cue", { duration: 0.6 }, "-=0.25");
+
+      gsap.to(".homeHeroInner", {
+        yPercent: -12,
+        opacity: 0.4,
+        ease: "none",
+        scrollTrigger: {
+          trigger: heroRef.current,
+          start: "top top",
+          end: "bottom top",
+          scrub: true,
+        },
+      });
+    }, heroRef);
+
+    return () => ctx.revert();
   }, []);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray(".featureCard").forEach((card, i) => {
+        gsap.from(card, {
+          scrollTrigger: { trigger: card, start: "top 92%", once: true },
+          y: 36,
+          duration: 0.7,
+          delay: i * 0.08,
+          ease: "power3.out",
+        });
+      });
+
+      ScrollTrigger.refresh();
+    }, pageRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  useEffect(() => {
+    if (products.length === 0) return;
+
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray(".productCard").forEach((card, i) => {
+        gsap.from(card, {
+          scrollTrigger: { trigger: card, start: "top 92%", once: true },
+          y: 40,
+          duration: 0.8,
+          delay: (i % 3) * 0.05,
+          ease: "power3.out",
+        });
+      });
+
+      ScrollTrigger.refresh();
+    }, pageRef);
+
+    return () => ctx.revert();
+  }, [products]);
 
   return (
-    <div className="bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.95),rgba(248,250,252,0.95))] text-slate-900">
-      <section className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-28">
-        <div className="grid gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div className="max-w-2xl">
-            <span className="inline-flex rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-600 shadow-sm">
-              Modern living, reimagined
+    <div ref={pageRef} className="homePage">
+      <ThreeBackground />
+      <div className="homeVeil" aria-hidden="true" />
+
+      <div className="homeContent">
+        <section ref={heroRef} className="homeHero">
+          <div className="homeHeroInner">
+            <span className="heroBadge hero-badge">
+              <span className="heroBadgeDot" aria-hidden="true" />
+              New season — Luma collection
             </span>
-            <h1 className="mt-6 text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
-              A refined white theme for your next digital experience.
+
+            <h1 className="heroTitle hero-title">
+              Objects with{" "}
+              <span className="heroTitleAccent">calm confidence.</span>
             </h1>
-            <p className="mt-5 text-lg leading-8 text-slate-600">
-              Showcase your brand with a crisp, airy layout, elegant type, and premium
-              product storytelling that feels calm and confident.
+
+            <p className="heroSub hero-sub">
+              A curated edit of modern living essentials — clean silhouettes,
+              premium materials, and quiet details that let your space breathe.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="/Product"
-                className="rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-700"
-              >
+
+            <div className="heroActions hero-btns">
+              <Link href="/Product" className="heroPrimary">
                 Explore collection
-              </a>
-              <a
-                href="/About"
-                className="rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-400"
+                <span aria-hidden="true">→</span>
+              </Link>
+              <Link href="/About" className="heroSecondary">
+                Our story
+              </Link>
+            </div>
+
+            <div className="heroStats hero-stats">
+              {heroStats.map((stat) => (
+                <div key={stat.label} className="heroStat stat-item">
+                  <strong>{stat.value}</strong>
+                  <span>{stat.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <a href="#products" className="scrollCue scroll-cue" aria-label="Scroll to featured products">
+            <span className="scrollCueLine" aria-hidden="true" />
+            Scroll to explore
+          </a>
+        </section>
+
+        <section className="homeFeatures">
+          <div className="homeSectionHead">
+            <div>
+              <p className="homeEyebrow">Why Luma</p>
+              <h2 className="homeSectionTitle">Considered from every angle</h2>
+            </div>
+          </div>
+
+          <div className="featureGrid">
+            {features.map((feature) => (
+              <article key={feature.title} className="featureCard featureCardRich">
+                <div className="featureTop">
+                  <span className="featureIcon">{feature.icon}</span>
+                  <span className="featureIndex">{feature.index}</span>
+                </div>
+                <h3>{feature.title}</h3>
+                <p>{feature.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="products" className="homeProducts">
+          <div className="homeProductsInner">
+            <div className="homeSectionHead">
+              <div>
+                <p className="homeEyebrow">Featured products</p>
+                <h2 className="homeSectionTitle">
+                  Thoughtful essentials for modern spaces
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowCart((s) => !s)}
+                aria-label="Toggle cart"
+                title="View cart"
+                className="cartFab"
               >
-                Discover more
-              </a>
+                <span aria-hidden="true">🛒</span>
+                {cart.length > 0 && <span className="cartCount">{cart.length}</span>}
+              </button>
             </div>
 
-            <div className="mt-10 flex flex-wrap gap-8 border-t border-slate-200 pt-6 text-sm text-slate-600">
-              <div>
-                <p className="text-2xl font-semibold text-slate-900">24h</p>
-                <p>Fast dispatch</p>
-              </div>
-              <div>
-                <p className="text-2xl font-semibold text-slate-900">4.9/5</p>
-                <p>Rated by clients</p>
-              </div>
-              <div>
-                <p className="text-2xl font-semibold text-slate-900">100%</p>
-                <p>Premium finish</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-4xl border border-slate-200 bg-white p-4 shadow-[0_25px_80px_-25px_rgba(15,23,42,0.25)]">
-            <div className="rounded-3xl border border-slate-100 bg-slate-50 p-5">
-              <div className="flex items-center justify-between rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600">
-                <span>Featured selection</span>
-                <span className="font-semibold text-slate-900">New in</span>
-              </div>
-              <div className="relative mt-5 h-130 rounded-[1.25rem] overflow-hidden">
-                <Image
-                  src="/man.jpg"
-                  alt="Men's fashion"
-                  fill
-                  className="object-cover"
-                />
-              </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                  <p className="text-sm text-slate-500">Signature piece</p>
-                  <p className="mt-1 font-semibold text-slate-900">Sculpted comfort</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                  <p className="text-sm text-slate-500">Limited edition</p>
-                  <p className="mt-1 font-semibold text-slate-900">Soft neutral palette</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <hr className="border-slate-300" />
-      <section className="mx-auto max-w-7xl px-6 py-6 lg:px-8">
-        <div className="grid gap-6 md:grid-cols-3">
-          {features.map((feature) => (
-            <div key={feature.title} className="featureCard rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
-              <h2 className="text-xl font-semibold text-slate-900">{feature.title}</h2>
-              <p className="mt-3 text-sm leading-7 text-slate-600">{feature.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section id="products" className="mx-auto max-w-7xl px-6 py-16 lg:px-8">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.3em] text-slate-500">
-              Featured products
-            </p>
-            <h2 className="mt-2 text-3xl font-semibold text-slate-900">
-              Thoughtful essentials for modern spaces
-            </h2>
-          </div>
-          <div>
-            <button
-              onClick={() => setShowCart((s) => !s)}
-              aria-label="Toggle cart"
-              title="View cart"
-              className="fixed top-4 right-4 z-50 inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-900 text-white text-xs shadow-sm"
-            >
-              🛒
-            </button>
-          </div>
-        </div>
-
-        {showCart && (
-          <div id="cart" className="fixed top-20 right-4 z-50 w-64 sm:w-80">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-lg">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-900">Your cart</h3>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setShowCart(false)}
-                    className="text-sm text-slate-600 hover:text-slate-900"
-                  >
-                    Close
-                  </button>
-                  <button
-                    onClick={clearCart}
-                    className="text-sm text-red-600 hover:text-red-700"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <ul className="mt-4 max-h-64 overflow-auto space-y-2">
-                {cart.length === 0 ? (
-                  <li className="text-sm text-slate-500">Cart is empty</li>
-                ) : (
-                  cart.map((item, idx) => (
-                    <li key={idx} className="flex justify-between text-sm">
-                      <span>{item.name || item.title || `Item ${idx + 1}`}</span>
-                      <span>{item.price ? `${item.price}$` : ''}</span>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-8 grid gap-6 md:grid-cols-3">
-          {products.map((product) => (
-            <Link
-              href={`/products/${product._id}`}
-              key={product._id}
-              className="productCard rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:shadow-md"
-            >
-              {(product.imageurl || product.image) ? (
-                <img src={getImageSrc(product.imageurl || product.image)} alt={product.name} className="productImage" />
-              ) : (<div className="h-36 rounded-[1.25rem] bg-slate-100" />
-              )}
-              <h3 className="mt-5 text-lg font-semibold text-slate-900">{product.name}</h3>
-              <p className="mt-2 text-sm text-slate-600">Clean, timeless form with premium texture.</p>
-              <div className="mt-5 flex items-center justify-between">
-                <span className="text-base font-semibold text-slate-900">{product.price}$</span>
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    addToCart(product);
-                  }}
-                  className="text-sm font-medium text-slate-700 hover:text-slate-900"
+            <div className="productGrid">
+              {products.map((product) => (
+                <Link
+                  href={`/products/${product._id}`}
+                  key={product._id}
+                  className="productCard"
                 >
-                  Add to cart
-                </button>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+                  <div className="productMedia">
+                    {(product.imageurl || product.image) ? (
+                      <img
+                        src={getImageSrc(product.imageurl || product.image)}
+                        alt={product.name}
+                        className="productImage"
+                      />
+                    ) : (
+                      <div className="productPlaceholder">🖼️</div>
+                    )}
+                    <span className="productBadge">Featured</span>
+                  </div>
 
+                  <div className="productBody">
+                    <h3 className="productTitle">{product.name}</h3>
+                    <p className="productDescription">
+                      {product.description ||
+                        "Clean, timeless form with premium texture."}
+                    </p>
+                    <div className="productFooter">
+                      <span className="productPrice">
+                        ${Number(product.price || 0).toFixed(2)}
+                      </span>
+                      <button
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          addToCart(product);
+                        }}
+                        className="addToCartBtn"
+                      >
+                        Add to cart
+                      </button>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
 
+            <div className="productViewAll">
+              <Link href="/Product" className="viewAllBtn">
+                View all products
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {showCart && (
+        <CartPanel
+          cart={cart}
+          onClose={() => setShowCart(false)}
+          onClear={clearCart}
+          onRemove={removeFromCart}
+          onPlaceOrder={handlePlaceOrder}
+          placingOrder={placingOrder}
+        />
+      )}
     </div>
   );
 }
