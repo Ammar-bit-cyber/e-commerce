@@ -9,7 +9,13 @@ const REDIRECT_URI =
 
 export async function GET() {
   const id = process.env.AUTH_GOOGLE_ID ?? "";
-  const secret = process.env.AUTH_GOOGLE_SECRET ?? "";
+  const secret =
+    process.env.GOOGLE_CLIENT_SECRET || process.env.AUTH_GOOGLE_SECRET || "";
+  const secretSource = process.env.GOOGLE_CLIENT_SECRET
+    ? "GOOGLE_CLIENT_SECRET"
+    : process.env.AUTH_GOOGLE_SECRET
+      ? "AUTH_GOOGLE_SECRET"
+      : "NONE";
 
   const body = new URLSearchParams({
     grant_type: "authorization_code",
@@ -37,6 +43,8 @@ export async function GET() {
   return Response.json({
     googleStatus: status,
     googleError: parsed.error ?? null,
+    secretSource,
+    newNameConfigured: Boolean(process.env.GOOGLE_CLIENT_SECRET),
     idMatchesExpected:
       id === "883829568839-r5n3b4u44sfh4hglqq3tct2eu98af6r6.apps.googleusercontent.com",
     secretConfigured: secret.length > 0,
