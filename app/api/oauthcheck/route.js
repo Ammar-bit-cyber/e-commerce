@@ -44,6 +44,9 @@ export async function GET() {
     googleStatus: status,
     googleError: parsed.error ?? null,
     secretSource,
+    presentVarNames: Object.keys(process.env)
+      .filter((k) => /GOOGLE|AUTH|NEXTAUTH|MONGO/i.test(k))
+      .sort(),
     newNameConfigured: Boolean(process.env.GOOGLE_CLIENT_SECRET),
     idMatchesExpected:
       id === "883829568839-r5n3b4u44sfh4hglqq3tct2eu98af6r6.apps.googleusercontent.com",
